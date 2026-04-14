@@ -1,0 +1,2152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ThriftCart POS</title>
+
+<!-- ThriftCart Design Tokens -->
+<link rel="stylesheet" href="thriftcart-tokens.css">
+
+<!-- Google Fonts (per design system) -->
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<!-- Tailwind CDN (layout utilities only) -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        border:      '#DCE0E7',
+        input:       '#DCE0E7',
+        ring:        '#2E7ABF',
+        background:  '#FFFFFF',
+        foreground:  '#2F3847',
+        primary: {
+          DEFAULT:   '#1F6AAE',
+          foreground:'#FFFFFF',
+          50:        '#EBF3FB',
+          100:       '#CCDFF5',
+          200:       '#95BDE8',
+          500:       '#2E7ABF',
+          600:       '#1F6AAE',
+          700:       '#17588F',
+        },
+        secondary: {
+          DEFAULT:   '#F1F3F6',
+          foreground:'#434D5E',
+        },
+        muted: {
+          DEFAULT:   '#F8F9FB',
+          foreground:'#7A8494',
+        },
+        accent: {
+          DEFAULT:   '#F1F3F6',
+          foreground:'#434D5E',
+        },
+        destructive: {
+          DEFAULT:   '#D64545',
+          foreground:'#FFFFFF',
+        },
+        card: {
+          DEFAULT:   '#FFFFFF',
+          foreground:'#2F3847',
+        },
+        success: {
+          50:  '#EDFAF5',
+          500: '#18A86C',
+          600: '#12905B',
+          700: '#0E7A4D',
+        },
+        warning: {
+          50:  '#FFF9EB',
+          500: '#D4930A',
+          600: '#B87E08',
+          700: '#946507',
+        },
+        danger: {
+          50:  '#FDF2F2',
+          500: '#D64545',
+          600: '#BF3131',
+          700: '#A32727',
+        },
+        'sidebar':       '#1E2A3A',
+        'sidebar-fg':    '#F1F3F6',
+        'sidebar-muted': '#7A8494',
+        'sidebar-accent':'#2EAE9E',
+        'brand-teal':    '#2EAE9E',
+        'brand-navy':    '#2B3A4E',
+        'navy-dark':     '#1E2A3A',
+        'navy-deepest':  '#182230',
+        neutral: {
+          0:   '#FFFFFF',
+          50:  '#F8F9FB',
+          100: '#F1F3F6',
+          150: '#E8EBF0',
+          200: '#DCE0E7',
+          300: '#C4CAD4',
+          400: '#A0A9B8',
+          500: '#7A8494',
+          600: '#5C6578',
+          700: '#434D5E',
+          800: '#2F3847',
+          900: '#1C2430',
+        },
+      },
+      fontFamily: {
+        sans: ['DM Sans', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        mono: ['JetBrains Mono', 'Menlo', 'monospace'],
+      },
+      borderRadius: {
+        lg: '8px',
+        md: '6px',
+        sm: '4px',
+        xl: '12px',
+      },
+      boxShadow: {
+        xs:  '0 1px 2px rgba(28,36,48,0.05)',
+        sm:  '0 1px 3px rgba(28,36,48,0.08), 0 1px 2px rgba(28,36,48,0.04)',
+        md:  '0 4px 12px rgba(28,36,48,0.08), 0 1px 3px rgba(28,36,48,0.04)',
+        lg:  '0 8px 24px rgba(28,36,48,0.10), 0 2px 6px rgba(28,36,48,0.04)',
+      },
+    },
+  },
+}
+</script>
+
+<style>
+  /* View transitions — hide inactive, let active use its own display type */
+  .view:not(.active) { display: none !important; }
+
+  /* Interactions */
+  .card-tile { transition: all 0.15s ease; }
+  .card-tile:hover { transform: translateY(-1px); }
+  .quick-start-banner { transition: all 0.15s ease; }
+  .quick-start-banner:hover { transform: translateY(-1px); }
+  .btn-ticket { transition: all 0.1s ease; }
+  .btn-ticket:hover { transform: translateY(-1px); filter: brightness(1.05); }
+  .btn-ticket:active { transform: translateY(0); }
+  .btn-pay { transition: all 0.1s ease; }
+  .btn-pay:hover { transform: translateY(-1px); }
+  .btn-pay:active { transform: translateY(0); }
+  .btn-fn { transition: all 0.1s ease; }
+  .btn-fn:hover { background-color: var(--tc-neutral-150); }
+
+  /* Sidebar active state using brand teal */
+  .nav-link.active {
+    background: rgba(46,174,158,0.12);
+    color: #FFFFFF;
+    font-weight: 500;
+  }
+
+  /* Accordion section headers */
+  .nav-section-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 14px 20px;
+    font-size: 14px;
+    color: rgba(255,255,255,0.75);
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.12s;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .nav-section-btn:hover {
+    background: rgba(255,255,255,0.05);
+    color: #FFFFFF;
+  }
+  .nav-section-btn.open {
+    color: #FFFFFF;
+    background: rgba(255,255,255,0.04);
+  }
+  .nav-section-btn .chevron {
+    margin-left: auto;
+    transition: transform 0.2s;
+    opacity: 0.5;
+    flex-shrink: 0;
+  }
+  .nav-section-btn.open .chevron {
+    transform: rotate(90deg);
+    opacity: 0.8;
+  }
+  .nav-section-body {
+    display: none;
+    padding: 0;
+    background: rgba(0,0,0,0.12);
+  }
+  .nav-section-body.open {
+    display: block;
+  }
+  .nav-link {
+    border-left: 3px solid transparent;
+  }
+
+  /* Parent group inside an accordion body */
+  .nav-parent-group {
+    border-top: 1px solid rgba(46,174,158,0.25);
+  }
+  .nav-parent-group:first-child {
+    border-top: none;
+  }
+  /* Parent items — always visible */
+  .nav-parent-group > .nav-parent-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 24px;
+    font-size: 13px;
+    color: rgba(255,255,255,0.55);
+    cursor: pointer;
+    transition: all 0.12s;
+    text-decoration: none;
+    border-left: 3px solid transparent;
+  }
+  .nav-parent-group > .nav-parent-item:hover {
+    color: rgba(255,255,255,0.85);
+    background: rgba(255,255,255,0.04);
+  }
+  .nav-parent-group > .nav-parent-item.active {
+    color: #FFFFFF;
+    font-weight: 600;
+    background: rgba(46,174,158,0.12);
+    border-left-color: var(--tc-brand-teal);
+  }
+  /* Children — hidden, shown on parent group hover */
+  .nav-children {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.25s ease, opacity 0.2s ease;
+    opacity: 0;
+  }
+  .nav-parent-group.expanded .nav-children {
+    max-height: 500px;
+    opacity: 1;
+  }
+  .nav-children a {
+    display: block;
+    padding: 7px 24px 7px 42px;
+    font-size: 12.5px;
+    color: rgba(255,255,255,0.45);
+    text-decoration: none;
+    transition: all 0.1s;
+  }
+  .nav-children a:hover {
+    color: rgba(255,255,255,0.8);
+    background: rgba(255,255,255,0.04);
+  }
+  .nav-children a.active {
+    color: #FFFFFF;
+    font-weight: 500;
+  }
+
+  /* Cart row highlight */
+  .cart-row:hover { background: var(--tc-neutral-50); }
+  .cart-row .remove-btn { opacity: 0; transition: opacity 0.1s; }
+  .cart-row:hover .remove-btn { opacity: 1; }
+
+  /* POS Settings sub-view transitions */
+  .pos-subview { animation: posFadeIn 0.15s ease; }
+  @keyframes posFadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  .profile-card { transition: border-color 0.15s; }
+  .profile-card:hover { border-color: var(--tc-neutral-300) !important; }
+  .settings-tile { transition: all 0.15s ease; }
+  .settings-tile:hover { transform: translateY(-2px); box-shadow: var(--tc-shadow-md); }
+
+  /* Batch action menu */
+  .batch-menu { display: none; position: absolute; right: 0; top: 100%; z-index: 20; min-width: 200px; }
+  .batch-menu.open { display: block; }
+  .batch-menu a { display: block; padding: 8px 14px; font-size: 13px; color: var(--tc-neutral-700); text-decoration: none; transition: background 0.1s; }
+  .batch-menu a:hover { background: var(--tc-neutral-50); }
+  .batch-menu a.text-danger { color: var(--tc-danger-600); }
+  .batch-menu a.text-danger:hover { background: var(--tc-danger-50); }
+
+  /* Payment modal overlay */
+  .modal-overlay {
+    background: rgba(28,36,48,0.5);
+    backdrop-filter: blur(2px);
+  }
+
+  /* Responsive: Cash Register on smaller screens */
+  @media (max-width: 1023px) {
+    #view-register {
+      grid-template-columns: 1fr 1fr !important;
+      grid-template-rows: 1fr auto;
+    }
+    #view-register > div:first-child {
+      /* Left item zone spans full width on top */
+      grid-column: 1 / -1;
+      max-height: 40vh;
+      border-right: none;
+      border-bottom: 1px solid var(--tc-neutral-200);
+    }
+  }
+  @media (max-width: 767px) {
+    #view-register {
+      grid-template-columns: 1fr !important;
+    }
+    #view-register > div:first-child {
+      max-height: 35vh;
+    }
+  }
+</style>
+</head>
+
+<body class="bg-muted min-h-screen flex text-foreground font-sans antialiased">
+
+<!-- ══════════════════════════════════════════════════════
+     SIDEBAR (shared across all views)
+     ══════════════════════════════════════════════════════ -->
+<nav class="w-[220px] xl:w-[260px] bg-sidebar text-sidebar-fg flex flex-col fixed top-0 left-0 bottom-0 z-10 overflow-y-auto">
+
+  <!-- Brand / Logo -->
+  <div class="px-5 pt-6 pb-5 border-b border-white/[0.06]">
+    <!-- Cart icon logo -->
+    <div class="mb-3">
+      <svg width="56" height="48" viewBox="0 0 56 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 4h6l2 6h32l-4 14H16L12 10" stroke="#2EAE9E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M8 10h36l-3 10H13L8 10Z" fill="#2EAE9E" fill-opacity="0.15" stroke="#2EAE9E" stroke-width="2.5"/>
+        <line x1="10" y1="2" x2="30" y2="2" stroke="#2EAE9E" stroke-width="3" stroke-linecap="round"/>
+        <line x1="14" y1="8" x2="38" y2="8" stroke="#2EAE9E" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="18" cy="34" r="3.5" fill="#2EAE9E"/>
+        <circle cx="34" cy="34" r="3.5" fill="#2EAE9E"/>
+        <circle cx="26" cy="34" r="3.5" fill="#3B82C4"/>
+      </svg>
+    </div>
+    <div class="text-[15px] font-semibold text-white">Emerald</div>
+  </div>
+
+  <!-- Search -->
+  <div class="px-4 py-3 border-b border-white/[0.06]">
+    <div class="relative">
+      <svg xmlns="http://www.w3.org/2000/svg" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-sidebar-muted" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
+      <input type="text" placeholder="Search" class="w-full py-2.5 pl-9 pr-3 bg-white/[0.06] border border-white/[0.08] rounded-lg text-sm text-sidebar-fg placeholder:text-sidebar-muted outline-none focus:border-brand-teal">
+    </div>
+  </div>
+
+  <!-- Nav Sections (accordion style) -->
+  <div class="flex-1 flex flex-col">
+
+    <!-- 1. Point of Sale and Inventory (open by default) -->
+    <div class="nav-section">
+      <button class="nav-section-btn open" onclick="toggleSection(this)">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px] opacity-70 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+        <span>Point of Sale and Inventory</span>
+        <svg class="chevron w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>
+      </button>
+      <div class="nav-section-body open">
+
+        <!-- Group 1: POS Home Screen (standalone — top-level link) -->
+        <div class="nav-parent-group expanded">
+          <a href="#" data-view="home" class="nav-parent-item active">POS Home Screen</a>
+        </div>
+
+        <!-- Group 2: Cash Register, View Web Holds, Quotes, Invoices -->
+        <div class="nav-parent-group">
+          <a href="#" data-view="register" class="nav-parent-item">Cash Register</a>
+          <div class="nav-children">
+            <a href="#">View Web Holds</a>
+            <a href="#">Quotes</a>
+            <a href="#">Invoices</a>
+          </div>
+        </div>
+
+        <!-- Group 3: POS Supplies and Hardware (standalone) -->
+        <div class="nav-parent-group">
+          <a href="#" class="nav-parent-item">POS Supplies and Hardware</a>
+        </div>
+
+        <!-- Group 4: AI Pricing Suggestions (standalone) -->
+        <div class="nav-parent-group">
+          <a href="#" class="nav-parent-item">AI Pricing Suggestions</a>
+        </div>
+
+        <!-- Group 5: Add Inventory Items, Inventory Adjustments, Reorder Alerts, Purchase Orders, Change Prices, View/edit items -->
+        <div class="nav-parent-group">
+          <a href="#" class="nav-parent-item" data-view="add-inventory">Add Inventory Items</a>
+          <div class="nav-children">
+            <a href="#">Inventory Adjustments</a>
+            <a href="#">Reorder Alerts</a>
+            <a href="#">Purchase Orders</a>
+            <a href="#">Change Prices</a>
+            <a href="#" data-view="view-edit-items">View/edit items</a>
+          </div>
+        </div>
+
+        <!-- Group 6: Cash drawers (standalone) -->
+        <div class="nav-parent-group">
+          <a href="#" class="nav-parent-item">Cash drawers</a>
+        </div>
+
+        <!-- Group 7: Manage Coupons and Discounts, Manage Barcodes, Manage Categories, Manage Vouchers, Quick Picture Upload, Print sold tickets, Show/hide website items, Shopify, POS Settings -->
+        <div class="nav-parent-group">
+          <a href="#" class="nav-parent-item">Manage Coupons and Discounts</a>
+          <div class="nav-children">
+            <a href="#">Manage Barcodes</a>
+            <a href="#">Manage Categories</a>
+            <a href="#">Manage Vouchers</a>
+            <a href="#">Quick Picture Upload</a>
+            <a href="#">Print sold tickets</a>
+            <a href="#">Show/hide website items</a>
+            <a href="#">Shopify</a>
+          </div>
+        </div>
+
+        <!-- Group 8: POS Settings (standalone, navigable) -->
+        <div class="nav-parent-group">
+          <a href="#" class="nav-parent-item" data-view="pos-settings">POS Settings</a>
+        </div>
+
+        <!-- Group 9: Daily Notes (standalone) -->
+        <div class="nav-parent-group">
+          <a href="#" class="nav-parent-item">Daily Notes</a>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 2. Pickup/Stop Scheduling -->
+    <div class="nav-section">
+      <button class="nav-section-btn" onclick="toggleSection(this)">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px] opacity-70 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 0 1-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 0 0-3.213-9.193 2.056 2.056 0 0 0-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 0 0-10.026 0 1.106 1.106 0 0 0-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12"/></svg>
+        <span>Pickup/Stop Scheduling</span>
+        <svg class="chevron w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>
+      </button>
+      <div class="nav-section-body">
+        <a href="#" class="nav-link flex items-center gap-2.5 px-8 py-2 text-[13px] text-white/60 hover:bg-white/[0.06] hover:text-white">Schedule Pickups</a>
+        <a href="#" class="nav-link flex items-center gap-2.5 px-8 py-2 text-[13px] text-white/60 hover:bg-white/[0.06] hover:text-white">Manage Routes</a>
+      </div>
+    </div>
+
+    <!-- 3. Loyalty and Marketing -->
+    <div class="nav-section">
+      <button class="nav-section-btn" onclick="toggleSection(this)">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px] opacity-70 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"/></svg>
+        <span>Loyalty and Marketing</span>
+        <svg class="chevron w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>
+      </button>
+      <div class="nav-section-body">
+        <a href="#" class="nav-link flex items-center gap-2.5 px-8 py-2 text-[13px] text-white/60 hover:bg-white/[0.06] hover:text-white">Loyalty Programs</a>
+        <a href="#" class="nav-link flex items-center gap-2.5 px-8 py-2 text-[13px] text-white/60 hover:bg-white/[0.06] hover:text-white">Campaigns</a>
+      </div>
+    </div>
+
+    <!-- 4. Drop off donations -->
+    <div class="nav-section">
+      <button class="nav-section-btn" onclick="toggleSection(this)">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px] opacity-70 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M21 11.25v8.25a1.5 1.5 0 0 1-1.5 1.5H5.25a1.5 1.5 0 0 1-1.5-1.5v-8.25M12 4.875A2.625 2.625 0 1 0 9.375 7.5H12m0-2.625V7.5m0-2.625A2.625 2.625 0 1 1 14.625 7.5H12m0 0V21m-8.625-9.75h18c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125h-18c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z"/></svg>
+        <span>Drop off donations</span>
+        <svg class="chevron w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>
+      </button>
+      <div class="nav-section-body">
+        <a href="#" class="nav-link flex items-center gap-2.5 px-8 py-2 text-[13px] text-white/60 hover:bg-white/[0.06] hover:text-white">Log Donation</a>
+        <a href="#" class="nav-link flex items-center gap-2.5 px-8 py-2 text-[13px] text-white/60 hover:bg-white/[0.06] hover:text-white">Donation History</a>
+      </div>
+    </div>
+
+    <!-- 5. Consignment -->
+    <div class="nav-section">
+      <button class="nav-section-btn" onclick="toggleSection(this)">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px] opacity-70 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6Z"/></svg>
+        <span>Consignment</span>
+        <svg class="chevron w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>
+      </button>
+      <div class="nav-section-body">
+        <a href="#" class="nav-link flex items-center gap-2.5 px-8 py-2 text-[13px] text-white/60 hover:bg-white/[0.06] hover:text-white">Consignors</a>
+        <a href="#" class="nav-link flex items-center gap-2.5 px-8 py-2 text-[13px] text-white/60 hover:bg-white/[0.06] hover:text-white">Payouts</a>
+      </div>
+    </div>
+
+    <!-- 6. Settings and Admin -->
+    <div class="nav-section">
+      <button class="nav-section-btn" onclick="toggleSection(this)">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px] opacity-70 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
+        <span>Settings and Admin</span>
+        <svg class="chevron w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>
+      </button>
+      <div class="nav-section-body">
+        <a href="#" data-view="pos-settings" class="nav-link flex items-center gap-2.5 px-8 py-2 text-[13px] text-white/60 hover:bg-white/[0.06] hover:text-white">POS Settings</a>
+        <a href="#" class="nav-link flex items-center gap-2.5 px-8 py-2 text-[13px] text-white/60 hover:bg-white/[0.06] hover:text-white">Manage Barcodes</a>
+        <a href="#" class="nav-link flex items-center gap-2.5 px-8 py-2 text-[13px] text-white/60 hover:bg-white/[0.06] hover:text-white">Manage Categories</a>
+        <a href="#" class="nav-link flex items-center gap-2.5 px-8 py-2 text-[13px] text-white/60 hover:bg-white/[0.06] hover:text-white">Coupons &amp; Discounts</a>
+      </div>
+    </div>
+
+    <!-- 7. Reports -->
+    <div class="nav-section">
+      <button class="nav-section-btn" onclick="toggleSection(this)">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px] opacity-70 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z"/></svg>
+        <span>Reports</span>
+        <svg class="chevron w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>
+      </button>
+      <div class="nav-section-body">
+        <a href="#" class="nav-link flex items-center gap-2.5 px-8 py-2 text-[13px] text-white/60 hover:bg-white/[0.06] hover:text-white">Cash Drawers</a>
+        <a href="#" class="nav-link flex items-center gap-2.5 px-8 py-2 text-[13px] text-white/60 hover:bg-white/[0.06] hover:text-white">Daily Summary</a>
+        <a href="#" class="nav-link flex items-center gap-2.5 px-8 py-2 text-[13px] text-white/60 hover:bg-white/[0.06] hover:text-white">All Reports</a>
+      </div>
+    </div>
+
+    <!-- 8. Communication and notifications -->
+    <div class="nav-section">
+      <button class="nav-section-btn" onclick="toggleSection(this)">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px] opacity-70 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75"/></svg>
+        <span>Communication and notifications</span>
+        <svg class="chevron w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>
+      </button>
+      <div class="nav-section-body">
+        <a href="#" class="nav-link flex items-center gap-2.5 px-8 py-2 text-[13px] text-white/60 hover:bg-white/[0.06] hover:text-white">Messages</a>
+        <a href="#" class="nav-link flex items-center gap-2.5 px-8 py-2 text-[13px] text-white/60 hover:bg-white/[0.06] hover:text-white">Notifications</a>
+      </div>
+    </div>
+
+    <!-- 9. Help and Support -->
+    <div class="nav-section">
+      <button class="nav-section-btn" onclick="toggleSection(this)">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px] opacity-70 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z"/></svg>
+        <span>Help and Support</span>
+        <svg class="chevron w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>
+      </button>
+      <div class="nav-section-body">
+        <a href="#" class="nav-link flex items-center gap-2.5 px-8 py-2 text-[13px] text-white/60 hover:bg-white/[0.06] hover:text-white">Training Videos</a>
+        <a href="#" class="nav-link flex items-center gap-2.5 px-8 py-2 text-[13px] text-white/60 hover:bg-white/[0.06] hover:text-white">Contact Support</a>
+      </div>
+    </div>
+
+  </div>
+</nav>
+
+
+<!-- ══════════════════════════════════════════════════════
+     MAIN CONTENT AREA
+     ══════════════════════════════════════════════════════ -->
+<main class="ml-[220px] xl:ml-[260px] flex-1 flex flex-col h-screen overflow-hidden">
+
+  <!-- ── Top Bar (shared) ─────────────────────────────── -->
+  <header class="bg-background border-b border-border px-8 h-14 flex items-center justify-between sticky top-0 z-[5]">
+    <div class="flex items-center gap-3">
+      <h1 id="page-title" class="text-[15px] font-semibold text-foreground">Home</h1>
+      <span class="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-md font-medium">Nifty Thrifty</span>
+    </div>
+    <div class="flex items-center gap-4">
+      <a href="#" class="tc-btn tc-btn-primary tc-btn-sm gap-1.5">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H8.25m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H12m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 0 1-2.555-.337A5.972 5.972 0 0 1 5.41 20.97a5.969 5.969 0 0 1-.474-.065 4.48 4.48 0 0 0 .978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25Z"/></svg>
+        Support
+      </a>
+      <a href="#" class="flex items-center gap-1.5 text-[13px] text-muted-foreground px-2.5 py-1.5 rounded-lg hover:bg-muted hover:text-foreground">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m15.75 10.5 4.72-4.72a.75.75 0 0 1 1.28.53v11.38a.75.75 0 0 1-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25h-9A2.25 2.25 0 0 0 2.25 7.5v9a2.25 2.25 0 0 0 2.25 2.25Z"/></svg>
+        Training
+      </a>
+      <a href="#" class="flex items-center text-muted-foreground px-2 py-1.5 rounded-lg hover:bg-muted hover:text-foreground relative">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg>
+        <span class="absolute -top-0.5 -right-0.5 w-2 h-2 bg-warning-500 rounded-full"></span>
+      </a>
+      <div class="w-8 h-8 bg-primary-50 text-primary-600 rounded-full flex items-center justify-center text-[13px] font-semibold cursor-pointer">EW</div>
+    </div>
+  </header>
+
+
+  <!-- ════════════════════════════════════════════════════
+       VIEW: HOME
+       ════════════════════════════════════════════════════ -->
+  <div id="view-home" class="view active flex-1 overflow-y-auto p-8 max-w-[960px]">
+
+    <h1 class="text-[22px] font-semibold text-foreground">Welcome back, Emerald</h1>
+    <p class="text-sm text-muted-foreground mb-8">ThriftCart Point of Sale</p>
+
+    <!-- Quick Start — Cash Register CTA -->
+    <a href="#" data-view="register" class="quick-start-banner block bg-gradient-to-br from-primary-600 to-primary-500 rounded-xl p-7 mb-9 shadow-md hover:shadow-lg nav-trigger">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-xl font-semibold text-white mb-1">Open Cash Register</h2>
+          <p class="text-sm text-white/75">Start ringing up sales</p>
+        </div>
+        <span class="inline-flex items-center gap-2 bg-brand-teal hover:brightness-110 text-white text-[15px] font-semibold px-6 py-3 rounded-[10px] shadow-md">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3"/></svg>
+          Launch
+        </span>
+      </div>
+    </a>
+
+    <!-- Inventory -->
+    <section class="mb-8">
+      <h3 class="tc-section-label mb-3.5 pl-0.5">Inventory</h3>
+      <div class="grid grid-cols-3 gap-3.5">
+        <a href="#" class="card-tile nav-trigger flex items-center gap-3.5 bg-background border border-border rounded-xl px-5 py-5 shadow-xs hover:border-primary-500 hover:shadow-md" data-view="add-inventory">
+          <div class="w-10 h-10 bg-muted rounded-[10px] flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+          </div>
+          <span class="text-sm font-medium">Add Inventory Items</span>
+        </a>
+        <a href="#" class="card-tile flex items-center gap-3.5 bg-background border border-border rounded-xl px-5 py-5 shadow-xs hover:border-primary-500 hover:shadow-md">
+          <div class="w-10 h-10 bg-muted rounded-[10px] flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75"/></svg>
+          </div>
+          <span class="text-sm font-medium">Inventory Adjustments</span>
+        </a>
+        <a href="#" class="card-tile flex items-center gap-3.5 bg-background border border-border rounded-xl px-5 py-5 shadow-xs hover:border-primary-500 hover:shadow-md">
+          <div class="w-10 h-10 bg-muted rounded-[10px] flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg>
+          </div>
+          <span class="text-sm font-medium">Reorder Alerts</span>
+        </a>
+        <a href="#" class="card-tile flex items-center gap-3.5 bg-background border border-border rounded-xl px-5 py-5 shadow-xs hover:border-primary-500 hover:shadow-md">
+          <div class="w-10 h-10 bg-muted rounded-[10px] flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 0 1-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 0 0-3.213-9.193 2.056 2.056 0 0 0-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 0 0-10.026 0 1.106 1.106 0 0 0-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12"/></svg>
+          </div>
+          <span class="text-sm font-medium">Purchase Orders</span>
+        </a>
+        <a href="#" class="card-tile flex items-center gap-3.5 bg-background border border-border rounded-xl px-5 py-5 shadow-xs hover:border-primary-500 hover:shadow-md">
+          <div class="w-10 h-10 bg-muted rounded-[10px] flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+          </div>
+          <span class="text-sm font-medium">Change Prices</span>
+        </a>
+        <a href="#" class="card-tile flex items-center gap-3.5 bg-background border border-border rounded-xl px-5 py-5 shadow-xs hover:border-primary-500 hover:shadow-md">
+          <div class="w-10 h-10 bg-muted rounded-[10px] flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10"/></svg>
+          </div>
+          <span class="text-sm font-medium">View / Edit Items</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Cash & Reports -->
+    <section class="mb-8">
+      <h3 class="tc-section-label mb-3.5 pl-0.5">Cash &amp; Reports</h3>
+      <div class="grid grid-cols-3 gap-3.5">
+        <a href="#" class="card-tile flex items-center gap-3.5 bg-background border border-border rounded-xl px-5 py-5 shadow-xs hover:border-primary-500 hover:shadow-md">
+          <div class="w-10 h-10 bg-muted rounded-[10px] flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z"/></svg>
+          </div>
+          <span class="text-sm font-medium">Cash Drawers</span>
+        </a>
+        <a href="#" class="card-tile flex items-center gap-3.5 bg-background border border-border rounded-xl px-5 py-5 shadow-xs hover:border-primary-500 hover:shadow-md">
+          <div class="w-10 h-10 bg-muted rounded-[10px] flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z"/></svg>
+          </div>
+          <span class="text-sm font-medium">Daily Summary Report</span>
+        </a>
+        <a href="#" class="card-tile flex items-center gap-3.5 bg-background border border-border rounded-xl px-5 py-5 shadow-xs hover:border-primary-500 hover:shadow-md">
+          <div class="w-10 h-10 bg-muted rounded-[10px] flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25ZM6.75 12h.008v.008H6.75V12Zm0 3h.008v.008H6.75V15Zm0 3h.008v.008H6.75V18Z"/></svg>
+          </div>
+          <span class="text-sm font-medium">Receipt Tape Report</span>
+        </a>
+        <a href="#" class="card-tile flex items-center gap-3.5 bg-background border border-border rounded-xl px-5 py-5 shadow-xs hover:border-primary-500 hover:shadow-md">
+          <div class="w-10 h-10 bg-muted rounded-[10px] flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
+          </div>
+          <span class="text-sm font-medium">More Reports</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Settings & Administration -->
+    <section class="mb-8">
+      <h3 class="tc-section-label mb-3.5 pl-0.5">Settings &amp; Administration</h3>
+      <div class="grid grid-cols-3 gap-3.5">
+        <a href="#" class="card-tile flex items-center gap-3.5 bg-background border border-border rounded-xl px-5 py-5 shadow-xs hover:border-primary-500 hover:shadow-md">
+          <div class="w-10 h-10 bg-muted rounded-[10px] flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6Z"/></svg>
+          </div>
+          <span class="text-sm font-medium">Coupons &amp; Discounts</span>
+        </a>
+        <a href="#" class="card-tile flex items-center gap-3.5 bg-background border border-border rounded-xl px-5 py-5 shadow-xs hover:border-primary-500 hover:shadow-md">
+          <div class="w-10 h-10 bg-muted rounded-[10px] flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5Z"/></svg>
+          </div>
+          <span class="text-sm font-medium">Manage Barcodes</span>
+        </a>
+        <a href="#" class="card-tile flex items-center gap-3.5 bg-background border border-border rounded-xl px-5 py-5 shadow-xs hover:border-primary-500 hover:shadow-md">
+          <div class="w-10 h-10 bg-muted rounded-[10px] flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z"/></svg>
+          </div>
+          <span class="text-sm font-medium">Manage Categories</span>
+        </a>
+        <a href="#" class="card-tile flex items-center gap-3.5 bg-background border border-border rounded-xl px-5 py-5 shadow-xs hover:border-primary-500 hover:shadow-md">
+          <div class="w-10 h-10 bg-muted rounded-[10px] flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
+          </div>
+          <span class="text-sm font-medium">Website Visibility</span>
+        </a>
+        <a href="#" class="card-tile flex items-center gap-3.5 bg-background border border-border rounded-xl px-5 py-5 shadow-xs hover:border-primary-500 hover:shadow-md">
+          <div class="w-10 h-10 bg-muted rounded-[10px] flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z"/></svg>
+          </div>
+          <span class="text-sm font-medium">Quick Picture Upload</span>
+        </a>
+        <a href="#" data-view="pos-settings" class="card-tile nav-trigger flex items-center gap-3.5 bg-background border border-border rounded-xl px-5 py-5 shadow-xs hover:border-primary-500 hover:shadow-md">
+          <div class="w-10 h-10 bg-muted rounded-[10px] flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
+          </div>
+          <span class="text-sm font-medium">POS Settings</span>
+        </a>
+      </div>
+    </section>
+
+  </div><!-- /view-home -->
+
+
+  <!-- ════════════════════════════════════════════════════
+       VIEW: POS SETTINGS
+       ════════════════════════════════════════════════════ -->
+  <div id="view-pos-settings" class="view flex-1 overflow-y-auto p-8">
+
+    <div class="max-w-[960px]">
+      <h1 class="text-[22px] font-semibold" style="color:var(--tc-neutral-800)">POS Settings</h1>
+      <p class="mt-1 mb-6" style="color:var(--tc-neutral-500); font-size:var(--tc-text-sm)">Configure your point of sale system — registers, receipts, hardware, and more.</p>
+
+      <div class="grid grid-cols-3 gap-4">
+
+        <!-- Store Location Setup -->
+        <a href="#" class="settings-tile tc-card flex flex-col items-center justify-center gap-3 p-6 text-center cursor-pointer no-underline" style="text-decoration:none">
+          <div class="w-14 h-14 rounded-xl flex items-center justify-center" style="background:var(--tc-primary-50)">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" style="color:var(--tc-primary-600)" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 21v-7.5a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 .75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349M3.75 21V9.349m0 0a3.001 3.001 0 0 0 3.75-.615A2.993 2.993 0 0 0 9.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 0 0 2.25 1.016c.896 0 1.7-.393 2.25-1.015a3.001 3.001 0 0 0 3.75.614m-16.5 0a3.004 3.004 0 0 1-.621-4.72l1.189-1.19A1.5 1.5 0 0 1 5.378 3h13.243a1.5 1.5 0 0 1 1.06.44l1.19 1.189a3 3 0 0 1-.621 4.72M6.75 18h3.75a.75.75 0 0 0 .75-.75V13.5a.75.75 0 0 0-.75-.75H6.75a.75.75 0 0 0-.75.75v3.75c0 .414.336.75.75.75Z"/></svg>
+          </div>
+          <span class="text-sm font-medium" style="color:var(--tc-neutral-700)">Store Location Setup</span>
+        </a>
+
+        <!-- Receipt Configuration -->
+        <a href="#" class="settings-tile tc-card flex flex-col items-center justify-center gap-3 p-6 text-center cursor-pointer" style="text-decoration:none">
+          <div class="w-14 h-14 rounded-xl flex items-center justify-center" style="background:var(--tc-primary-50)">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" style="color:var(--tc-primary-600)" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25Z"/></svg>
+          </div>
+          <span class="text-sm font-medium" style="color:var(--tc-neutral-700)">Receipt Configuration</span>
+        </a>
+
+        <!-- Hardware Configuration -->
+        <a href="#" class="settings-tile tc-card flex flex-col items-center justify-center gap-3 p-6 text-center cursor-pointer" style="text-decoration:none">
+          <div class="w-14 h-14 rounded-xl flex items-center justify-center" style="background:var(--tc-primary-50)">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" style="color:var(--tc-primary-600)" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m0 0a48.159 48.159 0 0 1 10.5 0m-10.5 0V6.169c0-1.242.876-2.322 2.063-2.466a48.378 48.378 0 0 1 6.874 0c1.187.144 2.063 1.224 2.063 2.466V7.034"/></svg>
+          </div>
+          <span class="text-sm font-medium" style="color:var(--tc-neutral-700)">Hardware Configuration</span>
+        </a>
+
+        <!-- Design a Cash Register → navigates to register-design view -->
+        <a href="#" data-view="register-design" class="settings-tile nav-trigger tc-card flex flex-col items-center justify-center gap-3 p-6 text-center cursor-pointer" style="text-decoration:none; border-color:var(--tc-primary-200)">
+          <div class="w-14 h-14 rounded-xl flex items-center justify-center" style="background:var(--tc-primary-50)">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" style="color:var(--tc-primary-600)" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17.25v1.007a3 3 0 0 1-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0 1 15 18.257V17.25m6-12V15a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 15V5.25A2.25 2.25 0 0 1 5.25 3h13.5A2.25 2.25 0 0 1 21 5.25Z"/></svg>
+          </div>
+          <span class="text-sm font-semibold" style="color:var(--tc-primary-600)">Design a Cash Register</span>
+        </a>
+
+        <!-- Upsell Settings -->
+        <a href="#" class="settings-tile tc-card flex flex-col items-center justify-center gap-3 p-6 text-center cursor-pointer" style="text-decoration:none">
+          <div class="w-14 h-14 rounded-xl flex items-center justify-center" style="background:var(--tc-primary-50)">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" style="color:var(--tc-primary-600)" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18 9 11.25l4.306 4.306a11.95 11.95 0 0 1 5.814-5.518l2.74-1.22m0 0-5.94-2.281m5.94 2.28-2.28 5.941"/></svg>
+          </div>
+          <span class="text-sm font-medium" style="color:var(--tc-neutral-700)">Upsell Settings</span>
+        </a>
+
+        <!-- Miscellaneous POS Settings -->
+        <a href="#" class="settings-tile tc-card flex flex-col items-center justify-center gap-3 p-6 text-center cursor-pointer" style="text-decoration:none">
+          <div class="w-14 h-14 rounded-xl flex items-center justify-center" style="background:var(--tc-primary-50)">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" style="color:var(--tc-primary-600)" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
+          </div>
+          <span class="text-sm font-medium" style="color:var(--tc-neutral-700)">Miscellaneous POS Settings</span>
+        </a>
+
+        <!-- ThriftCart Pay Terminal Management -->
+        <a href="#" class="settings-tile tc-card flex flex-col items-center justify-center gap-3 p-6 text-center cursor-pointer" style="text-decoration:none">
+          <div class="w-14 h-14 rounded-xl flex items-center justify-center" style="background:var(--tc-primary-50)">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" style="color:var(--tc-primary-600)" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v10.5A2.25 2.25 0 0 0 4.5 19.5Z"/></svg>
+          </div>
+          <span class="text-sm font-medium" style="color:var(--tc-neutral-700)">ThriftCart Pay Terminal Management</span>
+        </a>
+
+        <!-- Set Tax Free Days -->
+        <a href="#" class="settings-tile tc-card flex flex-col items-center justify-center gap-3 p-6 text-center cursor-pointer" style="text-decoration:none">
+          <div class="w-14 h-14 rounded-xl flex items-center justify-center" style="background:var(--tc-primary-50)">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" style="color:var(--tc-primary-600)" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5m-9-6h.008v.008H12v-.008ZM12 15h.008v.008H12V15Zm0 2.25h.008v.008H12v-.008ZM9.75 15h.008v.008H9.75V15Zm0 2.25h.008v.008H9.75v-.008ZM7.5 15h.008v.008H7.5V15Zm0 2.25h.008v.008H7.5v-.008Zm6.75-4.5h.008v.008h-.008v-.008Zm0 2.25h.008v.008h-.008V15Zm0 2.25h.008v.008h-.008v-.008Zm2.25-4.5h.008v.008H16.5v-.008Zm0 2.25h.008v.008H16.5V15Z"/></svg>
+          </div>
+          <span class="text-sm font-medium" style="color:var(--tc-neutral-700)">Set Tax Free Days</span>
+        </a>
+
+        <!-- Set Production Targets -->
+        <a href="#" class="settings-tile tc-card flex flex-col items-center justify-center gap-3 p-6 text-center cursor-pointer" style="text-decoration:none">
+          <div class="w-14 h-14 rounded-xl flex items-center justify-center" style="background:var(--tc-primary-50)">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" style="color:var(--tc-primary-600)" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 0 0 6 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0 1 18 16.5h-2.25m-7.5 0h7.5m-7.5 0-1 3m8.5-3 1 3m0 0 .5 1.5m-.5-1.5h-9.5m0 0-.5 1.5M9 11.25v1.5M12 9v3.75m3-6v6"/></svg>
+          </div>
+          <span class="text-sm font-medium" style="color:var(--tc-neutral-700)">Set Production Targets</span>
+        </a>
+
+      </div>
+    </div>
+
+  </div><!-- /view-pos-settings -->
+
+
+  <!-- ════════════════════════════════════════════════════
+       VIEW: DESIGN A CASH REGISTER
+       ════════════════════════════════════════════════════ -->
+  <div id="view-register-design" class="view flex-1 overflow-y-auto p-8">
+    <div class="max-w-[960px]">
+
+      <!-- ── Sub-view: Profile List ────────────────────── -->
+      <div id="reg-subview-list" class="pos-subview">
+
+        <!-- Section 1: Register Profiles -->
+        <div class="flex items-center justify-between mb-6">
+          <div>
+            <h1 class="text-[22px] font-semibold" style="color:var(--tc-neutral-800)">Register profiles</h1>
+            <p class="mt-1" style="color:var(--tc-neutral-500); font-size:var(--tc-text-sm)">Configure each register's location, design, cash drawer, and payment device.</p>
+          </div>
+          <button onclick="showCreateProfile()" class="tc-btn tc-btn-primary">+ New profile</button>
+        </div>
+
+        <div id="profile-cards" class="flex flex-col gap-3">
+          <!-- Rendered by JS -->
+        </div>
+
+        <p class="mt-4" style="font-size:var(--tc-text-xs); color:var(--tc-neutral-400)">
+          Profiles sharing a button set will be affected by changes to that set.
+          <span style="color:var(--tc-primary-600); cursor:pointer">View shared sets</span>
+        </p>
+
+        <!-- Divider -->
+        <div class="my-8" style="border-top: 1px solid var(--tc-neutral-200)"></div>
+
+        <!-- Section 2: Manage Register Button Set -->
+        <div class="tc-card mb-4">
+          <div class="tc-card-header">
+            <h3>Manage register button set</h3>
+          </div>
+          <div class="tc-card-body">
+            <p class="mb-3" style="font-size:var(--tc-text-sm); color:var(--tc-neutral-500)">Type a register ID number or select from existing registers:</p>
+            <div class="flex items-center gap-3 flex-wrap">
+              <select class="tc-input" style="max-width:260px">
+                <option>Edit register layout 1</option>
+                <option>Edit register layout 2</option>
+                <option>Edit register layout 3</option>
+                <option>Edit register layout 4</option>
+              </select>
+              <button class="tc-btn tc-btn-primary tc-btn-sm">Edit / Create</button>
+              <div class="flex items-center gap-2 px-3 py-2 rounded-lg" style="background:var(--tc-warning-50)">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" style="color:var(--tc-warning-600)" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>
+                <span style="font-size:var(--tc-text-xs); color:var(--tc-warning-700)">This account uses more than one button set! <a href="#" style="color:var(--tc-primary-600)">Click to view details</a></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: Clone Register Button Set -->
+        <div class="tc-card mb-4">
+          <div class="tc-card-header">
+            <h3>Clone register button set</h3>
+          </div>
+          <div class="tc-card-body">
+            <p class="mb-3" style="font-size:var(--tc-text-sm); color:var(--tc-neutral-500)">Type a register ID number or select from existing registers:</p>
+            <div class="flex items-center gap-3">
+              <select class="tc-input" style="max-width:260px">
+                <option>Clone layout 1</option>
+                <option>Clone layout 2</option>
+                <option>Clone layout 3</option>
+              </select>
+              <button class="tc-btn tc-btn-danger tc-btn-sm">Clone this register</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 4: Set of Register Designs -->
+        <div class="tc-card mb-4">
+          <div class="tc-card-header">
+            <h3>Set of register designs</h3>
+          </div>
+          <div class="tc-card-body">
+            <p class="mb-3" style="font-size:var(--tc-text-sm); color:var(--tc-neutral-500)">There are a few things to setting up a register beyond setting up buttons. This section allows you to set up the other things that appear on the screen in your register.</p>
+            <button class="tc-btn tc-btn-primary tc-btn-sm">Set up register designs</button>
+          </div>
+        </div>
+
+        <!-- Section 5: Edit Quick Price Lists -->
+        <div class="tc-card mb-4">
+          <div class="tc-card-header">
+            <h3>Edit Quick Price Lists</h3>
+          </div>
+          <div class="tc-card-body">
+            <button class="tc-btn tc-btn-primary tc-btn-sm mb-3">Edit Price Lists</button>
+            <p style="font-size:var(--tc-text-sm); color:var(--tc-neutral-500)">Manage the quick price buttons that appear in the 'Add to cart, ask price' modal on the cash register.</p>
+          </div>
+        </div>
+
+      </div><!-- /reg-subview-list -->
+
+      <!-- ── Sub-view: Edit / Create Profile ───────────── -->
+      <div id="reg-subview-edit" class="pos-subview" style="display:none">
+
+        <!-- Back link -->
+        <button onclick="showProfileList()" class="tc-btn tc-btn-ghost tc-btn-sm mb-6" style="padding-left:0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5"/></svg>
+          Back to profiles
+        </button>
+
+        <h2 id="edit-profile-title" class="text-[22px] font-semibold" style="color:var(--tc-neutral-800)">Profile Name</h2>
+        <p id="edit-subtitle" class="mt-1 mb-6" style="color:var(--tc-neutral-500); font-size:var(--tc-text-sm)">Editing register profile</p>
+
+        <!-- Card 1: Profile Details -->
+        <div class="tc-card mb-4">
+          <div class="tc-card-header"><h3>Profile details</h3></div>
+          <div class="tc-card-body">
+            <div class="grid grid-cols-2 gap-4 mb-4">
+              <div>
+                <label class="tc-label">Profile name</label>
+                <input id="edit-profile-name" type="text" class="tc-input" placeholder="e.g. Main Register">
+              </div>
+              <div>
+                <label class="tc-label">Store location</label>
+                <select id="edit-profile-location" class="tc-input">
+                  <option>The Shop on Atlantic</option>
+                  <option>Build it More</option>
+                  <option>Nifty Thrifty</option>
+                </select>
+              </div>
+              <div>
+                <label class="tc-label">Cash drawer name</label>
+                <input id="edit-profile-drawer" type="text" class="tc-input" placeholder="e.g. register 1">
+              </div>
+              <div>
+                <label class="tc-label">Credit card machine</label>
+                <select id="edit-profile-device" class="tc-input">
+                  <option>No credit card machine</option>
+                  <option>Device 1</option>
+                  <option>Device 2</option>
+                </select>
+              </div>
+            </div>
+            <p class="tc-hint">Use <code style="font-size:11px; background:var(--tc-neutral-100); padding:2px 6px; border-radius:3px; font-family:var(--tc-font-mono)">/uname/</code> in the cash drawer name to insert the cashier's username.</p>
+          </div>
+        </div>
+
+        <!-- Card 2: Register Design -->
+        <div class="tc-card mb-4">
+          <div class="tc-card-header">
+            <h3>Register design</h3>
+            <select id="edit-design-preset" class="tc-input" style="max-width:200px; width:auto" onchange="updateDesignSummary()">
+              <option>Default</option>
+              <option>nocolor</option>
+              <option>niftycolor</option>
+              <option>niftyplain</option>
+            </select>
+          </div>
+          <div class="tc-card-body">
+            <div class="mb-3" style="font-size:var(--tc-text-xs); font-weight:var(--tc-weight-semibold); color:var(--tc-neutral-500)">Current settings for this design</div>
+            <div id="design-summary" class="rounded-lg p-4 mb-4 grid grid-cols-2 gap-x-8 gap-y-1" style="background:var(--tc-neutral-50); font-size:var(--tc-text-sm)">
+              <!-- Rendered by JS -->
+            </div>
+            <div class="flex items-center gap-4">
+              <button class="tc-btn tc-btn-secondary tc-btn-sm">Edit this design</button>
+              <span style="font-size:var(--tc-text-sm); color:var(--tc-neutral-400)">Designs are reusable templates. <a href="#" style="color:var(--tc-primary-600)">Manage all designs</a></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 3: Button Set -->
+        <div class="tc-card mb-4">
+          <div class="tc-card-header">
+            <h3>Button set</h3>
+            <select id="edit-button-set" class="tc-input" style="max-width:180px; width:auto" onchange="updateSharedInfo()">
+              <option value="1">Button set 1</option>
+              <option value="2">Button set 2</option>
+              <option value="3">Button set 3</option>
+              <option value="4">Button set 4</option>
+            </select>
+          </div>
+          <div class="tc-card-body">
+            <div id="button-set-shared-info" class="flex items-start gap-2.5 rounded-lg px-4 py-3 mb-4" style="background:var(--tc-info-50); display:none">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 mt-0.5 shrink-0" style="color:var(--tc-primary-600)" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"/></svg>
+              <span id="shared-info-text" style="font-size:var(--tc-text-sm); color:var(--tc-primary-700)"></span>
+            </div>
+            <div class="flex items-center gap-3">
+              <button class="tc-btn tc-btn-secondary tc-btn-sm">Edit buttons</button>
+              <button class="tc-btn tc-btn-secondary tc-btn-sm">Duplicate as new set</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 4: Advanced -->
+        <div class="tc-card mb-6">
+          <div class="tc-card-header"><h3>Advanced</h3></div>
+          <div class="tc-card-body">
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="tc-label">WebPRNT ID</label>
+                <input id="edit-webprnt" type="text" class="tc-input" placeholder="For network receipt printers">
+              </div>
+              <div>
+                <label class="tc-label">Customer-facing kiosk ID</label>
+                <input id="edit-kiosk-id" type="text" class="tc-input" placeholder="Only if using a kiosk">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Action bar -->
+        <div class="flex items-center gap-3 pb-8">
+          <button id="edit-save-btn" onclick="saveProfile()" class="tc-btn tc-btn-primary">Save changes</button>
+          <button onclick="showProfileList()" class="tc-btn tc-btn-secondary">Cancel</button>
+          <button id="edit-delete-btn" onclick="deleteCurrentProfile()" class="tc-btn tc-btn-danger" style="margin-left:auto">Delete profile</button>
+        </div>
+
+      </div><!-- /reg-subview-edit -->
+
+    </div>
+  </div><!-- /view-register-design -->
+
+
+  <!-- ════════════════════════════════════════════════════
+       VIEW: ADD INVENTORY ITEMS
+       ════════════════════════════════════════════════════ -->
+  <div id="view-add-inventory" class="view flex-1 overflow-y-auto p-8">
+    <div class="max-w-[1100px]">
+
+      <!-- Page header -->
+      <div class="mb-6">
+        <h1 class="text-xl font-semibold tc-text-primary">Add Inventory Items</h1>
+        <p class="tc-text-secondary text-sm mt-1">Create new inventory batches and add items using the barcode wizard, manual entry, or CSV import.</p>
+      </div>
+
+      <!-- Three action cards -->
+      <div class="grid grid-cols-3 gap-4 mb-8">
+        <!-- Barcode card -->
+        <button class="tc-card p-6 text-center hover:border-primary-500 transition-all hover:shadow-md cursor-pointer group">
+          <div class="w-14 h-14 rounded-xl flex items-center justify-center mx-auto mb-3" style="background: var(--tc-primary-50);">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" style="color: var(--tc-primary-600);" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 14.625v1.875m0 3.75v-3.75m0 0h1.875m1.875 0h-1.875m0 0v-1.875m0 1.875h-1.875"/></svg>
+          </div>
+          <div class="font-semibold tc-text-primary text-sm mb-1">Has a barcode</div>
+          <div class="tc-text-muted text-xs">Scan or enter an existing item ID</div>
+        </button>
+
+        <!-- No barcode card -->
+        <button class="tc-card p-6 text-center hover:border-primary-500 transition-all hover:shadow-md cursor-pointer group">
+          <div class="w-14 h-14 rounded-xl flex items-center justify-center mx-auto mb-3" style="background: var(--tc-warning-50);">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" style="color: var(--tc-warning-600);" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6Z"/></svg>
+          </div>
+          <div class="font-semibold tc-text-primary text-sm mb-1">No barcode</div>
+          <div class="tc-text-muted text-xs">Manually enter item details</div>
+        </button>
+
+        <!-- One-of-a-kind card -->
+        <button class="tc-card p-6 text-center hover:border-primary-500 transition-all hover:shadow-md cursor-pointer group">
+          <div class="w-14 h-14 rounded-xl flex items-center justify-center mx-auto mb-3" style="background: var(--tc-success-50);">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" style="color: var(--tc-success-600);" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 0 0-2.455 2.456ZM16.894 20.567 16.5 21.75l-.394-1.183a2.25 2.25 0 0 0-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 0 0 1.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 0 0 1.423 1.423l1.183.394-1.183.394a2.25 2.25 0 0 0-1.423 1.423Z"/></svg>
+          </div>
+          <div class="font-semibold tc-text-primary text-sm mb-1">One-of-a-kind item</div>
+          <div class="tc-text-muted text-xs">Use the wizard for unique items</div>
+        </button>
+      </div>
+
+      <!-- Import CSV link -->
+      <div class="mb-6">
+        <a href="#" class="tc-btn tc-btn-ghost tc-btn-sm">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"/></svg>
+          Import items from a CSV file
+        </a>
+      </div>
+
+      <!-- Existing Inventory Batches -->
+      <div class="tc-card">
+        <div class="tc-card-header">
+          <h3>Existing inventory batches</h3>
+          <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2">
+              <label class="tc-label" style="margin-bottom:0">Filter:</label>
+              <select id="batch-filter" class="tc-input" style="width:200px; padding:7px 10px; font-size:13px;" onchange="renderBatchTable()">
+                <option value="all">[unfiltered]</option>
+                <option value="has-items">Has at least one item</option>
+                <option value="empty">Empty batches</option>
+              </select>
+            </div>
+            <button onclick="renderBatchTable()" class="tc-btn tc-btn-primary tc-btn-sm">Apply Filter</button>
+            <a href="#" class="tc-btn tc-btn-ghost tc-btn-sm">Show hidden batches</a>
+          </div>
+        </div>
+        <div class="tc-card-body p-0">
+          <table class="tc-table">
+            <thead>
+              <tr>
+                <th>Batch</th>
+                <th>Customer</th>
+                <th>Date</th>
+                <th class="text-center">Items</th>
+                <th>Internal note</th>
+                <th class="text-right">Cost</th>
+                <th class="text-center" style="width:50px"></th>
+              </tr>
+            </thead>
+            <tbody id="batch-table-body">
+              <!-- Rendered by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div><!-- /view-add-inventory -->
+
+
+  <!-- ════════════════════════════════════════════════════
+       VIEW: VIEW/EDIT ITEMS
+       ════════════════════════════════════════════════════ -->
+  <div id="view-edit-items" class="view flex-1 overflow-y-auto p-8">
+    <div class="max-w-[900px]">
+
+      <!-- Page header -->
+      <div class="mb-6">
+        <h1 class="text-xl font-semibold tc-text-primary">View/Edit Items</h1>
+        <p class="tc-text-secondary text-sm mt-1">Search your inventory to view, edit, or manage items.</p>
+      </div>
+
+      <!-- Quick searches side by side -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+
+        <!-- Quick search by barcode -->
+        <div class="tc-card">
+          <div class="tc-card-header">
+            <h3>Quick search by barcode</h3>
+          </div>
+          <div class="tc-card-body">
+            <label class="tc-label">Scan or type item ID</label>
+            <div class="flex gap-2">
+              <input type="text" class="tc-input flex-1" placeholder="Enter barcode or item ID...">
+              <button class="tc-btn tc-btn-primary">Go</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick search by keyword -->
+        <div class="tc-card">
+          <div class="tc-card-header">
+            <h3>Quick search by keyword</h3>
+          </div>
+          <div class="tc-card-body">
+            <label class="tc-label">Type keyword here</label>
+            <div class="flex gap-2">
+              <input type="text" class="tc-input flex-1" placeholder="Search by title or description...">
+              <button class="tc-btn tc-btn-primary">Search</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bulk edit action -->
+      <div class="mb-6">
+        <button class="tc-btn tc-btn-secondary">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10"/></svg>
+          Edit items in bulk queue
+        </button>
+      </div>
+
+      <!-- Full item search -->
+      <div class="tc-card">
+        <div class="tc-card-header">
+          <h3>Full item search</h3>
+        </div>
+        <div class="tc-card-body space-y-5">
+
+          <!-- Category -->
+          <div>
+            <label class="tc-label">Category</label>
+            <select class="tc-input" style="max-width:360px">
+              <option>(Parent category) (81)</option>
+              <option>Clothing</option>
+              <option>Electronics</option>
+              <option>Furniture</option>
+              <option>Books</option>
+              <option>Housewares</option>
+              <option>Toys &amp; Games</option>
+            </select>
+            <div class="mt-2">
+              <label class="inline-flex items-center gap-2 text-sm tc-text-secondary cursor-pointer">
+                <input type="checkbox" checked class="rounded">
+                Show items from subcategories
+              </label>
+            </div>
+          </div>
+
+          <!-- Title & Description keywords -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="tc-label">Title keyword</label>
+              <input type="text" class="tc-input" placeholder="e.g. vintage lamp">
+            </div>
+            <div>
+              <label class="tc-label">Description keyword</label>
+              <input type="text" class="tc-input" placeholder="e.g. ceramic">
+            </div>
+          </div>
+
+          <!-- Price range -->
+          <div>
+            <label class="tc-label">Price range</label>
+            <div class="flex items-center gap-2">
+              <span class="tc-text-secondary text-sm">$</span>
+              <input type="number" class="tc-input" style="width:100px" value="0.00" step="0.01">
+              <span class="tc-text-muted text-sm">to</span>
+              <span class="tc-text-secondary text-sm">$</span>
+              <input type="number" class="tc-input" style="width:100px" value="0.00" step="0.01">
+              <span class="tc-hint" style="margin:0">(enter 0 for no maximum)</span>
+            </div>
+          </div>
+
+          <!-- Quantity in stock -->
+          <div>
+            <label class="tc-label">Quantity in stock limits</label>
+            <div class="flex items-center gap-2">
+              <input type="number" class="tc-input" style="width:80px" value="0">
+              <span class="tc-text-muted text-sm">to</span>
+              <input type="number" class="tc-input" style="width:80px" value="0">
+              <span class="tc-hint" style="margin:0">(0 = no min/max)</span>
+            </div>
+          </div>
+
+          <!-- Item number or UPC -->
+          <div>
+            <label class="tc-label">Item number or UPC</label>
+            <input type="text" class="tc-input" style="max-width:360px" placeholder="Enter item # or UPC...">
+          </div>
+
+          <!-- Results config -->
+          <div class="flex items-center gap-3 flex-wrap">
+            <label class="tc-label" style="margin:0">Show</label>
+            <input type="number" class="tc-input" style="width:70px" value="100">
+            <span class="tc-text-secondary text-sm">items starting with item number</span>
+            <input type="number" class="tc-input" style="width:70px" value="0">
+          </div>
+
+          <div>
+            <label class="inline-flex items-center gap-2 text-sm tc-text-secondary cursor-pointer">
+              <input type="checkbox" checked class="rounded">
+              Show only exact matches (leaving unchecked shows best matches first)
+            </label>
+          </div>
+
+          <!-- Search button -->
+          <div class="pt-2 border-t" style="border-color: var(--tc-neutral-150)">
+            <button class="tc-btn tc-btn-primary">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
+              Search
+            </button>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </div><!-- /view-edit-items -->
+
+
+  <!-- ════════════════════════════════════════════════════
+       VIEW: CASH REGISTER
+       ════════════════════════════════════════════════════ -->
+  <div id="view-register" class="view flex-1 grid grid-cols-1 lg:grid-cols-[240px_1fr_280px] xl:grid-cols-[minmax(280px,380px)_1fr_320px] gap-0 min-h-0">
+
+    <!-- ═══ LEFT: Item Zone ═══════════════════════════ -->
+    <div class="border-r border-border bg-background flex flex-col overflow-y-auto">
+
+      <!-- Scan bar -->
+      <div class="p-4 border-b border-border">
+        <div class="flex gap-2">
+          <div class="relative flex-1">
+            <svg xmlns="http://www.w3.org/2000/svg" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
+            <input id="barcode-input" type="text" placeholder="Scan or key in barcode" class="tc-input pl-9" autofocus>
+          </div>
+          <button id="add-item-btn" class="tc-btn tc-btn-primary whitespace-nowrap">Add Item</button>
+        </div>
+      </div>
+
+      <!-- Quick ticket buttons -->
+      <div class="p-5 flex-1">
+        <div class="tc-section-label mb-3">Quick Items</div>
+
+        <!-- Look up search field -->
+        <div class="relative mb-4">
+          <svg xmlns="http://www.w3.org/2000/svg" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
+          <input type="text" placeholder="Look up item by name..." class="tc-input pl-9" onclick="showLookup()">
+        </div>
+
+        <!-- Color tag buttons -->
+        <div class="grid grid-cols-3 gap-3 mb-4">
+          <button onclick="addTicketItem('Orange Tag', 4.99)" class="btn-ticket h-16 rounded-xl text-sm font-semibold bg-white border-2 border-orange-500 text-orange-600 shadow-sm hover:bg-orange-50">Orange</button>
+          <button onclick="addTicketItem('Green Tag', 2.99)" class="btn-ticket h-16 rounded-xl text-sm font-semibold bg-white border-2 border-green-600 text-green-700 shadow-sm hover:bg-green-50">Green</button>
+          <button onclick="addTicketItem('Blue Tag', 6.99)" class="btn-ticket h-16 rounded-xl text-sm font-semibold bg-white border-2 border-blue-500 text-blue-600 shadow-sm hover:bg-blue-50">Blue</button>
+          <button onclick="addTicketItem('Yellow Tag', 3.99)" class="btn-ticket h-16 rounded-xl text-sm font-semibold bg-white border-2 border-yellow-500 text-yellow-600 shadow-sm hover:bg-yellow-50">Yellow</button>
+          <button onclick="addTicketItem('White Tag', 1.99)" class="btn-ticket h-16 rounded-xl text-sm font-semibold bg-white border-2 border-neutral-300 text-neutral-600 shadow-sm hover:bg-neutral-50">White</button>
+          <button onclick="addTicketItem('Pink Tag', 5.99)" class="btn-ticket h-16 rounded-xl text-sm font-semibold bg-white border-2 border-pink-500 text-pink-600 shadow-sm hover:bg-pink-50">Pink</button>
+        </div>
+
+        <!-- Donation & Gift Card -->
+        <div class="grid grid-cols-2 gap-3 mb-6">
+          <button onclick="addTicketItem('Donation', 1.00)" class="btn-ticket h-16 rounded-xl text-sm font-semibold bg-white border-2 border-neutral-300 text-neutral-700 shadow-sm hover:bg-neutral-50">Donation</button>
+          <button onclick="addTicketItem('Gift Card', 25.00)" class="btn-ticket h-16 rounded-xl text-sm font-semibold bg-white border-2 border-neutral-300 text-neutral-700 shadow-sm hover:bg-neutral-50">Gift Card</button>
+        </div>
+      </div>
+
+      <!-- Function zone -->
+      <div class="p-5 border-t-2 border-border bg-muted/60">
+        <div class="tc-section-label mb-3">Functions</div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button class="btn-fn h-12 rounded-xl text-sm font-medium text-foreground bg-background border-2 border-border flex items-center justify-center gap-2 shadow-xs">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z"/></svg>
+            Open Drawer
+          </button>
+          <button onclick="emptyCart()" class="btn-fn h-12 rounded-xl text-sm font-medium text-foreground bg-background border-2 border-border flex items-center justify-center gap-2 shadow-xs">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg>
+            Empty Cart
+          </button>
+          <button onclick="suspendTransaction()" class="btn-fn h-12 rounded-xl text-sm font-medium text-foreground bg-background border-2 border-border flex items-center justify-center gap-2 shadow-xs">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25v13.5m-7.5-13.5v13.5"/></svg>
+            Suspend
+          </button>
+          <button onclick="showDiscount()" class="btn-fn h-12 rounded-xl text-sm font-semibold text-primary-600 bg-primary-50 border-2 border-primary-300 flex items-center justify-center gap-2 shadow-xs">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6Z"/></svg>
+            Discounts
+          </button>
+          <button class="btn-fn h-12 rounded-xl text-sm font-medium text-foreground bg-background border-2 border-border flex items-center justify-center gap-2 shadow-xs">
+            Record Balance
+          </button>
+          <button class="btn-fn h-12 rounded-xl text-sm font-medium text-foreground bg-background border-2 border-border flex items-center justify-center gap-2 shadow-xs">
+            Print Report
+          </button>
+          <button class="btn-fn h-12 rounded-xl text-sm font-medium text-foreground bg-background border-2 border-border flex items-center justify-center gap-2 shadow-xs col-span-2">
+            Open Store Credit
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ CENTER: Cart ═════════════════════════════ -->
+    <div class="bg-background flex flex-col overflow-hidden">
+
+      <!-- Customer bar -->
+      <div class="px-5 py-3 border-b border-border flex items-center justify-between">
+        <button class="inline-flex items-center gap-2 text-sm text-primary-600 font-medium hover:underline">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M18 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM3 19.235v-.11a6.375 6.375 0 0 1 12.75 0v.109A12.318 12.318 0 0 1 9.374 21c-2.331 0-4.512-.645-6.374-1.766Z"/></svg>
+          Add Customer
+        </button>
+        <span id="item-count" class="text-xs text-muted-foreground"></span>
+      </div>
+
+      <!-- Cart table -->
+      <div class="flex-1 overflow-y-auto">
+        <table class="w-full">
+          <thead class="sticky top-0 bg-muted/80 backdrop-blur-sm">
+            <tr class="text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              <th class="px-5 py-3">Products and Details</th>
+              <th class="px-4 py-3 w-20 text-center">Qty</th>
+              <th class="px-4 py-3 w-24 text-right">Price</th>
+              <th class="px-5 py-3 w-24 text-right">Subtotal</th>
+            </tr>
+          </thead>
+          <tbody id="cart-body" class="text-sm">
+            <!-- Items get injected here -->
+          </tbody>
+        </table>
+
+        <!-- Empty state -->
+        <div id="empty-cart" class="flex flex-col items-center gap-3 py-24">
+          <div class="w-14 h-14 bg-muted rounded-full flex items-center justify-center">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z"/></svg>
+          </div>
+          <p class="text-sm text-muted-foreground">No items in cart</p>
+          <p class="text-xs text-neutral-400">Scan a barcode or select a quick item to begin</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ RIGHT: Payment Zone ══════════════════════ -->
+    <div class="border-l border-border bg-background flex flex-col overflow-y-auto">
+
+      <!-- Totals -->
+      <div class="p-5 border-b border-border">
+        <div class="space-y-2.5 text-sm">
+          <div class="flex justify-between text-muted-foreground">
+            <span>Subtotal</span>
+            <span id="subtotal">$0.00</span>
+          </div>
+          <div class="flex justify-between text-muted-foreground">
+            <span>Discount</span>
+            <span id="discount-display" class="text-success-600">-$0.00</span>
+          </div>
+          <div class="flex justify-between text-muted-foreground">
+            <span>Sales tax <span class="text-xs">(7.5%)</span></span>
+            <span id="tax">$0.00</span>
+          </div>
+          <div class="border-t border-border pt-2.5 mt-2.5"></div>
+          <div class="flex justify-between font-semibold text-foreground text-base">
+            <span>Grand total</span>
+            <span id="grand-total">$0.00</span>
+          </div>
+          <div class="flex justify-between text-primary-600 font-semibold text-lg">
+            <span>Balance due</span>
+            <span id="balance-due">$0.00</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Payment buttons -->
+      <div class="p-5 flex-1">
+        <div class="tc-section-label mb-3">Payment Method</div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="processPayment('Cash')" class="btn-pay h-14 rounded-xl bg-success-500 hover:bg-success-600 text-white text-sm font-semibold shadow-sm flex flex-col items-center justify-center gap-0.5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z"/></svg>
+            Cash
+          </button>
+          <button onclick="processPayment('Card')" class="btn-pay h-14 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold shadow-sm flex flex-col items-center justify-center gap-0.5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v10.5A2.25 2.25 0 0 0 4.5 19.5Z"/></svg>
+            Card
+          </button>
+          <button onclick="processPayment('Store Credit')" class="btn-pay h-14 rounded-xl bg-background border-2 border-border hover:border-primary-500 text-foreground text-xs font-semibold flex flex-col items-center justify-center gap-0.5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M21 11.25v8.25a1.5 1.5 0 0 1-1.5 1.5H5.25a1.5 1.5 0 0 1-1.5-1.5v-8.25M12 4.875A2.625 2.625 0 1 0 9.375 7.5H12m0-2.625V7.5m0-2.625A2.625 2.625 0 1 1 14.625 7.5H12m0 0V21m-8.625-9.75h18c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125h-18c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z"/></svg>
+            Store Credit / Gift Card
+          </button>
+          <button onclick="processPayment('Online')" class="btn-pay h-14 rounded-xl bg-background border-2 border-border hover:border-primary-500 text-foreground text-xs font-semibold flex flex-col items-center justify-center gap-0.5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 0 0 8.716-6.747M12 21a9.004 9.004 0 0 1-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 0 1 7.843 4.582M12 3a8.997 8.997 0 0 0-7.843 4.582m15.686 0A11.953 11.953 0 0 1 12 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 1 21 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0 1 12 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 0 1 3 12c0-1.605.42-3.113 1.157-4.418"/></svg>
+            Online Payment
+          </button>
+          <button onclick="processPayment('Check')" class="btn-pay h-14 rounded-xl bg-background border-2 border-border hover:border-primary-500 text-foreground text-xs font-semibold flex flex-col items-center justify-center gap-0.5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25ZM6.75 12h.008v.008H6.75V12Zm0 3h.008v.008H6.75V15Zm0 3h.008v.008H6.75V18Z"/></svg>
+            Check
+          </button>
+          <button onclick="processPayment('Voucher')" class="btn-pay h-14 rounded-xl bg-background border-2 border-border hover:border-primary-500 text-foreground text-xs font-semibold flex flex-col items-center justify-center gap-0.5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-5.25h5.25M7.5 15h3M3.375 5.25c-.621 0-1.125.504-1.125 1.125v3.026a2.999 2.999 0 0 1 0 5.198v3.026c0 .621.504 1.125 1.125 1.125h17.25c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 0 1 0-5.198V6.375c0-.621-.504-1.125-1.125-1.125H3.375Z"/></svg>
+            Voucher
+          </button>
+        </div>
+      </div>
+
+      <!-- Recent / Suspended transactions -->
+      <div class="p-5 border-t border-border">
+        <div class="tc-section-label mb-3">Suspended Transactions</div>
+        <div id="suspended-list" class="space-y-2">
+          <div id="no-suspended" class="text-center py-6">
+            <p class="text-xs text-neutral-400">No suspended transactions</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div><!-- /view-register -->
+
+</main>
+
+
+<!-- ══════════════════════════════════════════════════════
+     PAYMENT SUCCESS MODAL
+     ══════════════════════════════════════════════════════ -->
+<div id="payment-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-overlay">
+  <div class="bg-background rounded-xl shadow-lg p-8 max-w-sm w-full mx-4 text-center">
+    <div class="w-16 h-16 bg-success-50 rounded-full flex items-center justify-center mx-auto mb-4">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-success-600" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+    </div>
+    <h3 class="text-lg font-semibold text-foreground mb-1">Payment Complete</h3>
+    <p id="modal-method" class="text-sm text-muted-foreground mb-1"></p>
+    <p id="modal-total" class="text-2xl font-bold text-foreground mb-6"></p>
+    <div class="flex gap-3">
+      <button onclick="closeModal(false)" class="tc-btn tc-btn-secondary flex-1">New Sale</button>
+      <button onclick="closeModal(true)" class="tc-btn tc-btn-primary flex-1">Print Receipt</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════
+     DISCOUNT MODAL
+     ══════════════════════════════════════════════════════ -->
+<div id="discount-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-overlay">
+  <div class="bg-background rounded-xl shadow-lg p-6 max-w-xs w-full mx-4">
+    <h3 class="text-base font-semibold text-foreground mb-4">Apply Discount</h3>
+    <div class="space-y-3">
+      <div>
+        <label class="tc-label">Discount %</label>
+        <input id="discount-pct" type="number" min="0" max="100" value="10" class="tc-input">
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button onclick="closeDiscount()" class="tc-btn tc-btn-secondary flex-1">Cancel</button>
+        <button onclick="applyDiscount()" class="tc-btn tc-btn-primary flex-1">Apply</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════
+     LOOKUP MODAL
+     ══════════════════════════════════════════════════════ -->
+<div id="lookup-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-overlay">
+  <div class="bg-background rounded-xl shadow-lg p-6 max-w-md w-full mx-4">
+    <h3 class="text-base font-semibold text-foreground mb-4">Look Up Item</h3>
+    <input id="lookup-search" type="text" placeholder="Type item name..." class="tc-input mb-4" oninput="filterLookup()">
+    <div id="lookup-results" class="space-y-1 max-h-60 overflow-y-auto">
+    </div>
+    <div class="flex gap-2 pt-4">
+      <button onclick="closeLookup()" class="tc-btn tc-btn-secondary flex-1">Close</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════
+     JAVASCRIPT — Navigation + Cart Logic
+     ══════════════════════════════════════════════════════ -->
+<script>
+// ── Parent group expand/collapse on click ─────────────
+document.querySelectorAll('.nav-parent-group').forEach(group => {
+  const parentItem = group.querySelector('.nav-parent-item');
+  const children = group.querySelector('.nav-children');
+  if (!parentItem) return;
+  parentItem.addEventListener('click', e => {
+    e.preventDefault();
+    // Only toggle expand if this group has children
+    if (children) {
+      group.classList.toggle('expanded');
+    }
+    // If it has a data-view, navigate
+    if (parentItem.dataset.view) {
+      switchView(parentItem.dataset.view);
+    }
+  });
+});
+
+// ── Sidebar Accordion ─────────────────────────────────
+function toggleSection(btn) {
+  const body = btn.nextElementSibling;
+  const isOpen = btn.classList.contains('open');
+  if (isOpen) {
+    btn.classList.remove('open');
+    body.classList.remove('open');
+  } else {
+    btn.classList.add('open');
+    body.classList.add('open');
+  }
+}
+
+// ── State ─────────────────────────────────────────────
+let cart = [];
+let discountPercent = 0;
+let nextId = 1;
+let suspended = [];
+const TAX_RATE = 0.075;
+
+// Sample inventory for lookup
+const inventory = [
+  { name: 'Vintage Denim Jacket', price: 24.99 },
+  { name: 'Retro Band T-Shirt', price: 8.99 },
+  { name: 'Leather Belt', price: 5.99 },
+  { name: 'Wool Sweater', price: 14.99 },
+  { name: 'Canvas Tote Bag', price: 7.99 },
+  { name: 'Ceramic Coffee Mug', price: 3.49 },
+  { name: 'Hardcover Book', price: 4.99 },
+  { name: 'Vinyl Record', price: 6.99 },
+  { name: 'Silk Scarf', price: 9.99 },
+  { name: 'Wooden Picture Frame', price: 5.49 },
+  { name: 'Brass Candlestick', price: 7.49 },
+  { name: 'Linen Tablecloth', price: 11.99 },
+];
+
+// ── POS Settings Data ────────────────────────────────
+const profiles = [
+  { id: 1, name: "The Shop on Atlantic", location: "The Shop on Atlantic", drawer: "register 1", device: "Device 2", design: "Default", buttonSet: 1, kioskId: "" },
+  { id: 2, name: "Build It More", location: "Build it More", drawer: "build it more", device: "Device 2", design: "Default", buttonSet: 1, kioskId: "bim" },
+  { id: 3, name: "The Shop on Atlantic - No Color Discounts", location: "The Shop on Atlantic", drawer: "register 1", device: "None", design: "nocolor", buttonSet: 2, kioskId: "" },
+  { id: 4, name: "Nifty Thrifty (with Color Discounts)", location: "Nifty Thrifty", drawer: "nifty 1", device: "None", design: "niftycolor", buttonSet: 3, kioskId: "" },
+  { id: 5, name: "Nifty Thrifty (no Color Discounts)", location: "Nifty Thrifty", drawer: "nifty 2", device: "None", design: "niftyplain", buttonSet: 4, kioskId: "" },
+  { id: 6, name: "Sam I am", location: "The Shop on Atlantic", drawer: "Sam I am", device: "Device 1", design: "niftyplain", buttonSet: 4, kioskId: "" },
+  { id: 7, name: "Register 2", location: "The Shop on Atlantic", drawer: "register 2", device: "None", design: "Default", buttonSet: 1, kioskId: "" },
+];
+
+const designPresets = {
+  Default:    { barcode: "Default", customerArea: "Default",  itemList: "New style", showLocation: false, showCashier: true,  showSwap: false, showTimeout: true,  poynt: false },
+  nocolor:    { barcode: "Default", customerArea: "Default",  itemList: "Classic",   showLocation: false, showCashier: true,  showSwap: false, showTimeout: true,  poynt: false },
+  niftycolor: { barcode: "Default", customerArea: "Default",  itemList: "New style", showLocation: true,  showCashier: true,  showSwap: true,  showTimeout: true,  poynt: false },
+  niftyplain: { barcode: "Poynt style", customerArea: "Hidden", itemList: "Classic", showLocation: false, showCashier: false, showSwap: false, showTimeout: true,  poynt: false },
+};
+
+let nextProfileId = 8;
+let editingProfileId = null;
+let profileMode = 'edit'; // 'edit' or 'create'
+
+// ── Navigation ────────────────────────────────────────
+const views = {
+  home: 'view-home',
+  register: 'view-register',
+  'pos-settings': 'view-pos-settings',
+  'register-design': 'view-register-design',
+  'add-inventory': 'view-add-inventory',
+  'view-edit-items': 'view-edit-items'
+};
+const titles = {
+  home: 'Home',
+  register: 'Cash Register',
+  'pos-settings': 'POS Settings',
+  'register-design': 'Design a Cash Register',
+  'add-inventory': 'Add Inventory Items',
+  'view-edit-items': 'View/Edit Items'
+};
+
+function switchView(viewName) {
+  // Hide all views
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  // Show target
+  const target = document.getElementById(views[viewName]);
+  if (target) target.classList.add('active');
+  // Update sidebar active state
+  document.querySelectorAll('.nav-link, .nav-parent-item').forEach(l => l.classList.remove('active'));
+  const activeLink = document.querySelector(`[data-view="${viewName}"]`);
+  if (activeLink) activeLink.classList.add('active');
+  // Update page title
+  document.getElementById('page-title').textContent = titles[viewName] || viewName;
+  // Focus barcode input when switching to register
+  if (viewName === 'register') {
+    setTimeout(() => {
+      const input = document.getElementById('barcode-input');
+      if (input) input.focus();
+    }, 100);
+  }
+  // Reset to profile list when entering register-design view
+  if (viewName === 'register-design') {
+    showProfileList();
+  }
+}
+
+// Sidebar nav clicks (both old .nav-link and new .nav-parent-item)
+document.querySelectorAll('[data-view]').forEach(link => {
+  if (link.classList.contains('nav-trigger')) return; // handled separately
+  link.addEventListener('click', e => {
+    e.preventDefault();
+    switchView(link.dataset.view);
+  });
+});
+
+// Home "Open Cash Register" banner
+document.querySelectorAll('.nav-trigger[data-view]').forEach(link => {
+  link.addEventListener('click', e => {
+    e.preventDefault();
+    switchView(link.dataset.view);
+  });
+});
+
+// ── Cart Functions ────────────────────────────────────
+function addTicketItem(name, price) {
+  // Check if same item already in cart
+  const existing = cart.find(i => i.name === name);
+  if (existing) {
+    existing.qty += 1;
+  } else {
+    cart.push({ id: nextId++, name, price, qty: 1 });
+  }
+  renderCart();
+}
+
+function removeItem(id) {
+  cart = cart.filter(i => i.id !== id);
+  renderCart();
+}
+
+function updateQty(id, delta) {
+  const item = cart.find(i => i.id === id);
+  if (!item) return;
+  item.qty += delta;
+  if (item.qty <= 0) {
+    removeItem(id);
+    return;
+  }
+  renderCart();
+}
+
+function emptyCart() {
+  cart = [];
+  discountPercent = 0;
+  renderCart();
+}
+
+function renderCart() {
+  const tbody = document.getElementById('cart-body');
+  const emptyState = document.getElementById('empty-cart');
+  const countEl = document.getElementById('item-count');
+
+  if (cart.length === 0) {
+    tbody.innerHTML = '';
+    emptyState.classList.remove('hidden');
+    countEl.textContent = '';
+  } else {
+    emptyState.classList.add('hidden');
+    const totalItems = cart.reduce((s, i) => s + i.qty, 0);
+    countEl.textContent = `${totalItems} item${totalItems !== 1 ? 's' : ''}`;
+
+    tbody.innerHTML = cart.map(item => `
+      <tr class="cart-row border-b border-neutral-150">
+        <td class="px-5 py-3">
+          <div class="flex items-center gap-3">
+            <button onclick="removeItem(${item.id})" class="remove-btn w-6 h-6 rounded flex items-center justify-center text-danger-500 hover:bg-danger-50">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+            </button>
+            <span class="font-medium text-foreground">${item.name}</span>
+          </div>
+        </td>
+        <td class="px-4 py-3 text-center">
+          <div class="inline-flex items-center gap-1">
+            <button onclick="updateQty(${item.id}, -1)" class="w-6 h-6 rounded border border-border flex items-center justify-center text-muted-foreground hover:bg-muted text-xs">-</button>
+            <span class="w-8 text-center font-medium text-foreground">${item.qty}</span>
+            <button onclick="updateQty(${item.id}, 1)" class="w-6 h-6 rounded border border-border flex items-center justify-center text-muted-foreground hover:bg-muted text-xs">+</button>
+          </div>
+        </td>
+        <td class="px-4 py-3 text-right text-muted-foreground">$${item.price.toFixed(2)}</td>
+        <td class="px-5 py-3 text-right font-medium text-foreground">$${(item.price * item.qty).toFixed(2)}</td>
+      </tr>
+    `).join('');
+  }
+
+  updateTotals();
+}
+
+function updateTotals() {
+  const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+  const discountAmt = subtotal * (discountPercent / 100);
+  const afterDiscount = subtotal - discountAmt;
+  const tax = afterDiscount * TAX_RATE;
+  const total = afterDiscount + tax;
+
+  document.getElementById('subtotal').textContent = '$' + subtotal.toFixed(2);
+  document.getElementById('discount-display').textContent = '-$' + discountAmt.toFixed(2);
+  document.getElementById('tax').textContent = '$' + tax.toFixed(2);
+  document.getElementById('grand-total').textContent = '$' + total.toFixed(2);
+  document.getElementById('balance-due').textContent = '$' + total.toFixed(2);
+}
+
+// ── Barcode Input ─────────────────────────────────────
+document.getElementById('barcode-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const val = e.target.value.trim();
+    if (val) {
+      // Simulate barcode lookup — add as misc item
+      const price = (Math.floor(Math.random() * 2000) + 100) / 100;
+      addTicketItem(`Item #${val}`, price);
+      e.target.value = '';
+    }
+  }
+});
+
+document.getElementById('add-item-btn').addEventListener('click', () => {
+  const input = document.getElementById('barcode-input');
+  const val = input.value.trim();
+  if (val) {
+    const price = (Math.floor(Math.random() * 2000) + 100) / 100;
+    addTicketItem(`Item #${val}`, price);
+    input.value = '';
+    input.focus();
+  }
+});
+
+// ── Payment ───────────────────────────────────────────
+function processPayment(method) {
+  if (cart.length === 0) return;
+  const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+  const discountAmt = subtotal * (discountPercent / 100);
+  const afterDiscount = subtotal - discountAmt;
+  const tax = afterDiscount * TAX_RATE;
+  const total = afterDiscount + tax;
+
+  document.getElementById('modal-method').textContent = `Paid via ${method}`;
+  document.getElementById('modal-total').textContent = '$' + total.toFixed(2);
+  const modal = document.getElementById('payment-modal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeModal(printReceipt) {
+  const modal = document.getElementById('payment-modal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+  if (printReceipt) {
+    // Simulate receipt print
+  }
+  emptyCart();
+}
+
+// ── Discount ──────────────────────────────────────────
+function showDiscount() {
+  document.getElementById('discount-pct').value = discountPercent || 10;
+  const modal = document.getElementById('discount-modal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeDiscount() {
+  const modal = document.getElementById('discount-modal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+function applyDiscount() {
+  const val = parseFloat(document.getElementById('discount-pct').value) || 0;
+  discountPercent = Math.max(0, Math.min(100, val));
+  closeDiscount();
+  updateTotals();
+}
+
+// ── Suspend / Resume ──────────────────────────────────
+function suspendTransaction() {
+  if (cart.length === 0) return;
+  const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+  suspended.push({
+    id: Date.now(),
+    items: [...cart],
+    discount: discountPercent,
+    total: subtotal,
+    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  });
+  emptyCart();
+  renderSuspended();
+}
+
+function resumeTransaction(id) {
+  const tx = suspended.find(s => s.id === id);
+  if (!tx) return;
+  cart = tx.items;
+  discountPercent = tx.discount;
+  nextId = Math.max(nextId, ...cart.map(i => i.id)) + 1;
+  suspended = suspended.filter(s => s.id !== id);
+  renderCart();
+  renderSuspended();
+}
+
+function renderSuspended() {
+  const container = document.getElementById('suspended-list');
+  const noSuspended = document.getElementById('no-suspended');
+  if (suspended.length === 0) {
+    noSuspended.classList.remove('hidden');
+    // Remove any rendered suspended items
+    container.querySelectorAll('.suspended-item').forEach(el => el.remove());
+    return;
+  }
+  noSuspended.classList.add('hidden');
+  // Remove old rendered items
+  container.querySelectorAll('.suspended-item').forEach(el => el.remove());
+  suspended.forEach(tx => {
+    const el = document.createElement('button');
+    el.className = 'suspended-item w-full flex items-center justify-between p-3 rounded-lg border border-border hover:border-primary-500 hover:bg-primary-50 text-left';
+    el.innerHTML = `
+      <div>
+        <div class="text-sm font-medium text-foreground">${tx.items.length} item${tx.items.length !== 1 ? 's' : ''} — $${tx.total.toFixed(2)}</div>
+        <div class="text-xs text-muted-foreground">Suspended at ${tx.time}</div>
+      </div>
+      <span class="text-xs font-medium text-primary-600">Resume</span>
+    `;
+    el.onclick = () => resumeTransaction(tx.id);
+    container.appendChild(el);
+  });
+}
+
+// ── Lookup Modal ──────────────────────────────────────
+function showLookup() {
+  const modal = document.getElementById('lookup-modal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+  document.getElementById('lookup-search').value = '';
+  renderLookupResults(inventory);
+  setTimeout(() => document.getElementById('lookup-search').focus(), 50);
+}
+
+function closeLookup() {
+  const modal = document.getElementById('lookup-modal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+function filterLookup() {
+  const q = document.getElementById('lookup-search').value.toLowerCase();
+  const filtered = inventory.filter(i => i.name.toLowerCase().includes(q));
+  renderLookupResults(filtered);
+}
+
+function renderLookupResults(items) {
+  const container = document.getElementById('lookup-results');
+  if (items.length === 0) {
+    container.innerHTML = '<p class="text-sm text-muted-foreground text-center py-4">No items found</p>';
+    return;
+  }
+  container.innerHTML = items.map(item => `
+    <button onclick="addFromLookup('${item.name.replace(/'/g, "\\'")}', ${item.price})" class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg hover:bg-primary-50 text-left">
+      <span class="text-sm font-medium text-foreground">${item.name}</span>
+      <span class="text-sm text-muted-foreground">$${item.price.toFixed(2)}</span>
+    </button>
+  `).join('');
+}
+
+function addFromLookup(name, price) {
+  addTicketItem(name, price);
+  closeLookup();
+}
+
+// ── POS Settings Functions ────────────────────────────
+
+function renderProfileCards() {
+  const container = document.getElementById('profile-cards');
+  if (!container) return;
+  container.innerHTML = profiles.map(p => {
+    const sharedCount = profiles.filter(pr => pr.id !== p.id && pr.buttonSet === p.buttonSet).length;
+    return `<div class="tc-card profile-card">
+      <div class="tc-card-body" style="padding: var(--tc-space-4) var(--tc-space-5);">
+        <div class="flex items-start justify-between">
+          <div style="flex:1; min-width:0">
+            <div class="flex items-center gap-2.5 mb-2.5 flex-wrap">
+              <span class="text-[15px] font-semibold" style="color:var(--tc-neutral-800)">${p.name}</span>
+              <span class="tc-badge tc-badge-info">Button set ${p.buttonSet}</span>
+              ${sharedCount > 0 ? '<span class="tc-badge tc-badge-warning">Shared</span>' : ''}
+            </div>
+            <div class="flex items-center gap-3 flex-wrap" style="font-size:var(--tc-text-xs); color:var(--tc-neutral-500)">
+              <span>${p.location}</span>
+              <span style="color:var(--tc-neutral-300)">|</span>
+              <span>${p.drawer}</span>
+              <span style="color:var(--tc-neutral-300)">|</span>
+              <span>${p.device}</span>
+              <span style="color:var(--tc-neutral-300)">|</span>
+              <span>${p.design}</span>
+              ${p.kioskId ? `<span style="color:var(--tc-neutral-300)">|</span><span>Kiosk: ${p.kioskId}</span>` : ''}
+            </div>
+          </div>
+          <div class="flex items-center gap-2 ml-4 shrink-0" style="position:relative">
+            <button onclick="showEditProfile(${p.id})" class="tc-btn tc-btn-primary tc-btn-sm">Edit</button>
+            <button onclick="deleteProfile(${p.id})" class="tc-btn tc-btn-secondary tc-btn-sm" style="padding:7px 8px;" title="Delete profile">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" style="color:var(--tc-danger-500)" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+
+function switchRegSubview(name) {
+  document.querySelectorAll('#view-register-design .pos-subview').forEach(el => el.style.display = 'none');
+  const target = document.getElementById('reg-subview-' + name);
+  if (target) target.style.display = '';
+}
+
+function showProfileList() {
+  switchRegSubview('list');
+  renderProfileCards();
+}
+
+function showEditProfile(id) {
+  profileMode = 'edit';
+  editingProfileId = id;
+  const p = profiles.find(pr => pr.id === id);
+  if (!p) return;
+
+  document.getElementById('edit-profile-title').textContent = p.name;
+  document.getElementById('edit-subtitle').textContent = 'Editing register profile';
+  document.getElementById('edit-profile-name').value = p.name;
+  document.getElementById('edit-profile-location').value = p.location;
+  document.getElementById('edit-profile-drawer').value = p.drawer;
+  document.getElementById('edit-profile-device').value = p.device === 'None' ? 'No credit card machine' : p.device;
+  document.getElementById('edit-design-preset').value = p.design;
+  document.getElementById('edit-button-set').value = p.buttonSet;
+  document.getElementById('edit-webprnt').value = '';
+  document.getElementById('edit-kiosk-id').value = p.kioskId;
+
+  document.getElementById('edit-save-btn').textContent = 'Save changes';
+  document.getElementById('edit-delete-btn').style.display = '';
+
+  updateDesignSummary();
+  updateSharedInfo();
+  switchRegSubview('edit');
+}
+
+function showCreateProfile(sourceId) {
+  profileMode = 'create';
+  editingProfileId = null;
+
+  if (sourceId) {
+    const src = profiles.find(pr => pr.id === sourceId);
+    if (src) {
+      document.getElementById('edit-profile-title').textContent = 'Duplicate of ' + src.name;
+      document.getElementById('edit-profile-name').value = src.name + ' (copy)';
+      document.getElementById('edit-profile-location').value = src.location;
+      document.getElementById('edit-profile-drawer').value = src.drawer;
+      document.getElementById('edit-profile-device').value = src.device === 'None' ? 'No credit card machine' : src.device;
+      document.getElementById('edit-design-preset').value = src.design;
+      document.getElementById('edit-button-set').value = src.buttonSet;
+      document.getElementById('edit-kiosk-id').value = src.kioskId;
+    }
+  } else {
+    document.getElementById('edit-profile-title').textContent = 'New register profile';
+    document.getElementById('edit-profile-name').value = '';
+    document.getElementById('edit-profile-location').value = 'The Shop on Atlantic';
+    document.getElementById('edit-profile-drawer').value = '';
+    document.getElementById('edit-profile-device').value = 'No credit card machine';
+    document.getElementById('edit-design-preset').value = 'Default';
+    document.getElementById('edit-button-set').value = '1';
+    document.getElementById('edit-kiosk-id').value = '';
+  }
+
+  document.getElementById('edit-subtitle').textContent = sourceId ? 'Adjust the details below, then create.' : 'Set up a new register for a store location.';
+  document.getElementById('edit-webprnt').value = '';
+  document.getElementById('edit-save-btn').textContent = 'Create profile';
+  document.getElementById('edit-delete-btn').style.display = 'none';
+
+  updateDesignSummary();
+  updateSharedInfo();
+  switchRegSubview('edit');
+}
+
+function updateDesignSummary() {
+  const preset = document.getElementById('edit-design-preset').value;
+  const d = designPresets[preset] || designPresets.Default;
+  const summary = document.getElementById('design-summary');
+  summary.innerHTML = `
+    <div class="flex justify-between"><span style="color:var(--tc-neutral-500)">Barcode box</span><span style="color:var(--tc-neutral-700)">${d.barcode}</span></div>
+    <div class="flex justify-between"><span style="color:var(--tc-neutral-500)">Item list style</span><span style="color:var(--tc-neutral-700)">${d.itemList}</span></div>
+    <div class="flex justify-between"><span style="color:var(--tc-neutral-500)">Customer area</span><span style="color:var(--tc-neutral-700)">${d.customerArea}</span></div>
+    <div class="flex justify-between"><span style="color:var(--tc-neutral-500)">Cashier name</span><span style="color:var(--tc-neutral-700)">${d.showCashier ? 'Shown' : 'Hidden'}</span></div>
+    <div class="flex justify-between"><span style="color:var(--tc-neutral-500)">Location name</span><span style="color:var(--tc-neutral-700)">${d.showLocation ? 'Shown' : 'Hidden'}</span></div>
+    <div class="flex justify-between"><span style="color:var(--tc-neutral-500)">Timeout warning</span><span style="color:var(--tc-neutral-700)">${d.showTimeout ? 'Shown' : 'Hidden'}</span></div>
+    <div class="flex justify-between"><span style="color:var(--tc-neutral-500)">Swap-user box</span><span style="color:var(--tc-neutral-700)">${d.showSwap ? 'Shown' : 'Hidden'}</span></div>
+    <div class="flex justify-between"><span style="color:var(--tc-neutral-500)">Poynt layout</span><span style="color:var(--tc-neutral-700)">${d.poynt ? 'Enabled' : 'Disabled'}</span></div>
+  `;
+}
+
+function updateSharedInfo() {
+  const setNum = parseInt(document.getElementById('edit-button-set').value);
+  const shared = profiles.filter(p => p.buttonSet === setNum && p.id !== editingProfileId);
+  const infoDiv = document.getElementById('button-set-shared-info');
+  const infoText = document.getElementById('shared-info-text');
+
+  if (shared.length > 0) {
+    infoDiv.style.display = 'flex';
+    infoText.innerHTML = 'Shared with ' + shared.length + ' other profile' + (shared.length === 1 ? '' : 's') + ': ' +
+      shared.map(p => '<strong>' + p.name + '</strong>').join(', ') + '. Changes affect all of them.';
+  } else {
+    infoDiv.style.display = 'none';
+  }
+}
+
+function saveProfile() {
+  const name = document.getElementById('edit-profile-name').value.trim();
+  if (!name) { alert('Please enter a profile name.'); return; }
+
+  const data = {
+    name: name,
+    location: document.getElementById('edit-profile-location').value,
+    drawer: document.getElementById('edit-profile-drawer').value,
+    device: document.getElementById('edit-profile-device').value === 'No credit card machine' ? 'None' : document.getElementById('edit-profile-device').value,
+    design: document.getElementById('edit-design-preset').value,
+    buttonSet: parseInt(document.getElementById('edit-button-set').value),
+    kioskId: document.getElementById('edit-kiosk-id').value,
+  };
+
+  if (profileMode === 'create') {
+    data.id = nextProfileId++;
+    profiles.push(data);
+  } else {
+    const p = profiles.find(pr => pr.id === editingProfileId);
+    if (p) Object.assign(p, data);
+  }
+
+  showProfileList();
+}
+
+function deleteProfile(id) {
+  const idx = profiles.findIndex(p => p.id === id);
+  if (idx >= 0) {
+    profiles.splice(idx, 1);
+    renderProfileCards();
+  }
+}
+
+function deleteCurrentProfile() {
+  if (editingProfileId && confirm('Delete this profile?')) {
+    deleteProfile(editingProfileId);
+    showProfileList();
+  }
+}
+
+function duplicateProfile(id) {
+  showCreateProfile(id);
+}
+
+// ── Inventory Batches ────────────────────────────────
+const inventoryBatches = [
+  { id: 1427, customer: "Anonymous", date: "04/13/2026 12:38 PM", items: 0, note: "", cost: 0.00 },
+  { id: 1426, customer: "Anonymous", date: "04/10/2026 1:12 PM",  items: 0, note: "", cost: 0.00 },
+  { id: 1425, customer: "Anonymous", date: "04/09/2026 1:27 PM",  items: 0, note: "", cost: 0.00 },
+  { id: 1424, customer: "Anonymous", date: "04/08/2026 3:41 PM",  items: 0, note: "", cost: 0.00 },
+  { id: 1423, customer: "Anonymous", date: "04/06/2026 1:55 PM",  items: 3, note: "", cost: 0.00 },
+  { id: 1422, customer: "Anonymous", date: "04/01/2026 2:31 PM",  items: 0, note: "", cost: 0.00 },
+  { id: 1421, customer: "Anonymous", date: "03/31/2026 4:35 PM",  items: 0, note: "", cost: 0.00 },
+  { id: 1420, customer: "Anonymous", date: "03/30/2026 3:35 PM",  items: 1, note: "", cost: 0.00 },
+  { id: 1419, customer: "Anonymous", date: "03/28/2026 11:20 AM", items: 5, note: "Spring clearance", cost: 12.50 },
+  { id: 1418, customer: "Anonymous", date: "03/25/2026 9:45 AM",  items: 12, note: "Donation drop-off", cost: 0.00 },
+  { id: 1417, customer: "Anonymous", date: "03/22/2026 2:10 PM",  items: 8, note: "", cost: 24.00 },
+  { id: 1416, customer: "Anonymous", date: "03/19/2026 10:30 AM", items: 0, note: "", cost: 0.00 },
+];
+
+let openBatchMenu = null;
+
+function renderBatchTable() {
+  const filter = document.getElementById('batch-filter').value;
+  let filtered = inventoryBatches;
+  if (filter === 'has-items') filtered = inventoryBatches.filter(b => b.items > 0);
+  else if (filter === 'empty') filtered = inventoryBatches.filter(b => b.items === 0);
+
+  const tbody = document.getElementById('batch-table-body');
+  tbody.innerHTML = filtered.map(b => `
+    <tr>
+      <td>
+        <div class="font-medium tc-text-primary text-sm">Batch #${b.id}</div>
+        <div class="flex gap-3 mt-0.5">
+          <a href="#" class="text-xs" style="color:var(--tc-primary-600)">Add (wizard)</a>
+          <a href="#" class="text-xs" style="color:var(--tc-primary-600)">Add (manual)</a>
+        </div>
+      </td>
+      <td class="tc-text-secondary">${b.customer}</td>
+      <td class="tc-text-secondary">${b.date}</td>
+      <td class="text-center">${b.items > 0 ? '<span class="tc-badge tc-badge-success">' + b.items + '</span>' : '<span class="tc-text-muted">—</span>'}</td>
+      <td class="tc-text-muted">${b.note || '—'}</td>
+      <td class="text-right tc-text-secondary">$${b.cost.toFixed(2)}</td>
+      <td class="text-center" style="position:relative">
+        <button onclick="toggleBatchMenu(event, ${b.id})" class="tc-btn tc-btn-ghost tc-btn-sm" style="padding:4px 8px;">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5ZM12 12.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5ZM12 18.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5Z"/></svg>
+        </button>
+        <div id="batch-menu-${b.id}" class="batch-menu tc-card" style="box-shadow:var(--tc-shadow-lg);">
+          <a href="#">View/edit batch ${b.id}</a>
+          <a href="#">Add pictures, prices and costs</a>
+          <a href="#">Report on this batch</a>
+          <a href="#" class="text-danger">Hide batch ${b.id}</a>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function toggleBatchMenu(e, id) {
+  e.stopPropagation();
+  const menu = document.getElementById('batch-menu-' + id);
+  if (openBatchMenu && openBatchMenu !== menu) {
+    openBatchMenu.classList.remove('open');
+  }
+  menu.classList.toggle('open');
+  openBatchMenu = menu.classList.contains('open') ? menu : null;
+}
+
+// Close batch menus on outside click
+document.addEventListener('click', () => {
+  if (openBatchMenu) {
+    openBatchMenu.classList.remove('open');
+    openBatchMenu = null;
+  }
+});
+
+// ── Init ──────────────────────────────────────────────
+renderCart();
+renderSuspended();
+renderProfileCards();
+renderBatchTable();
+</script>
+
+</body>
+</html>
